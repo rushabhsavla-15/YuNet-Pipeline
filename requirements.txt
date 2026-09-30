@@ -1,0 +1,5 @@
+numpy
+opencv-python==5.0.0.93
+onnx==1.23.0
+onnxruntime-gpu==1.23.2
+flask
