@@ -56,14 +56,6 @@ execution is not supported by `src/main_rtsp.py`.
 
 ## 1. Clone and set up the Python environment
 
-Install Python 3.10 and `venv` if they are not already available. On Ubuntu or
-Debian:
-
-```bash
-sudo apt update
-sudo apt install -y python3.10 python3.10-venv python3-pip git
-```
-
 Clone the repository and enter its root directory:
 
 ```bash
