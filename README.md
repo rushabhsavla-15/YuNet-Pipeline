@@ -30,6 +30,7 @@ postprocessing, an RTSP-to-MJPEG web viewer, and a utility for converting the
 ├── convert/
 │   ├── dynamic_batch.py       # Convert and validate the dynamic-batch ONNX model
 │   └── engine_file.py         # Empty placeholder; no implementation yet
+├── Dockerfile                 # TensorRT container command for building an engine
 ├── src/
 │   ├── main.py                # Legacy image-upload Flask API (see limitations)
 │   ├── main_rtsp.py           # RTSP detector and MJPEG web application
@@ -200,6 +201,61 @@ and supported shapes must match the ONNX model; inspect the model or `trtexec`
 output if your model variant uses a different input name. The current Python
 RTSP application loads an ONNX model with ONNX Runtime; it does not load this
 TensorRT engine.
+
+## 6. Use Docker to build the TensorRT engine
+
+The repository's `Dockerfile` runs NVIDIA's TensorRT 25.01 container and uses
+`trtexec` to convert the dynamic-batch ONNX model into a TensorRT `.engine`
+file. This is useful when you want a reproducible TensorRT toolchain without
+installing TensorRT directly on the host.
+
+**This container only builds the TensorRT engine.** It does not run the RTSP
+web application, install the Python requirements, or copy the project files
+into the image. The repository is mounted into the container at `/workspace`,
+so the ONNX input must exist at
+`weights/face_detection_yunet_2026may_dynamic_batch.onnx`. The generated engine
+is written to the mounted `weights/` directory.
+
+Prerequisites:
+
+- Docker Engine.
+- NVIDIA GPU, host NVIDIA driver, and NVIDIA Container Toolkit configured so
+  Docker can access the GPU.
+- Access to pull `nvcr.io/nvidia/tensorrt:25.01-py3`.
+- The dynamic-batch ONNX model in `weights/`.
+
+From the repository root, build the image:
+
+```bash
+docker build -t yunet-tensorrt:25.01 .
+```
+
+Then run its default `trtexec` command with GPU access and mount the repository:
+
+```bash
+docker run --rm --gpus all \
+  --volume "$PWD:/workspace" \
+  yunet-tensorrt:25.01
+```
+
+On success, the engine will be at
+`weights/face_detection_yunet_2026may_dynamic_batch.engine` on the host. The
+Dockerfile's TensorRT optimization profile accepts batch sizes 1 through 8,
+with batch size 4 as the optimization target, and enables FP16. The engine is
+specific to its TensorRT/GPU environment and may need to be rebuilt for a
+different target system.
+
+To verify that Docker can access the GPU before building the engine, run:
+
+```bash
+docker run --rm --gpus all \
+  nvcr.io/nvidia/tensorrt:25.01-py3 \
+  nvidia-smi
+```
+
+If this fails, configure the NVIDIA Container Toolkit for your Docker
+installation and retry. Docker is optional; you can instead use the host
+`trtexec` command in [Optional TensorRT engine](#5-optional-tensorrt-engine).
 
 ## Model input and output
 
